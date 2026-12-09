@@ -36,6 +36,7 @@ jobs:
       matrix: ${{ fromJSON(needs.get-matrix.outputs.matrix) }}
     uses: ./.github/workflows/build-image.yml
     with:
+      vendor: ${{ inputs.vendor }}
       variant: ${{ matrix.variant }}
       tags: ${{ matrix.tags }}
       file: ${{ matrix.file }}

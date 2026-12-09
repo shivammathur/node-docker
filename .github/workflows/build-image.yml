@@ -3,6 +3,9 @@ name: Build image
 on:
   workflow_call:
     inputs:
+      vendor:
+        required: true
+        type: string
       variant:
         required: true
         type: string
@@ -24,7 +27,7 @@ on:
 
 jobs:
   build:
-    name: Build ${{ matrix.platform }}
+    name: Build ${{ inputs.vendor }}-${{ inputs.tags }}-${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
@@ -86,7 +89,7 @@ jobs:
 
   publish:
     needs: build
-    name: Publish multi-platform tags
+    name: Publish ${{ inputs.vendor }}-${{ inputs.tags }}-multi
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
