@@ -6,12 +6,13 @@ get() {
   shift 2
   links=("$@")
   if [ "$mode" = "-s" ]; then
-    curl -sL "${links[0]}"
+    curl -fsL --max-time 15 "${links[0]}"
   else
     for link in "${links[@]}"; do
-      status_code=$(curl -w "%{http_code}" -o "$file_path" -sL "$link")
-      [ "$status_code" = "200" ] && break
+      status_code=$(curl --max-time 15 -w "%{http_code}" -o "$file_path" -sL "$link") || continue
+      [ "$status_code" = "200" ] && gpg --batch --show-keys "$file_path" >/dev/null 2>&1 && return 0
     done
+    return 1
   fi
 }
 
@@ -36,8 +37,8 @@ merge_components() {
   printf '%s\n' "${out[*]}"
 }
 
-add_key() {
-  local pa=$1
+add_key() (
+  local ppa=$1
   local key_file=$2
   local key_source=$3
   sks=(
@@ -51,15 +52,18 @@ add_key() {
   )
   key_urls=("$key_source")
   if [[ "$key_source" =~ launchpadcontent.net ]]; then
-    fingerprint="$(get -s "" "${lp_api[@]/%//~${ppa%/*}/+archive/ubuntu/${ppa##*/}}" | jq -r '.signing_key_fingerprint')"
-    sks_params="op=get&options=mr&exact=on&search=0x$fingerprint"
-    key_urls=("${sks[@]/%/\/pks\/lookup\?"$sks_params"}")
+    key_urls=()
+    if fingerprint="$(get -s "" "${lp_api[@]/%//~${ppa%/*}/+archive/ubuntu/${ppa##*/}}" | jq -er '.signing_key_fingerprint' 2>/dev/null)" && [[ "$fingerprint" =~ ^[[:xdigit:]]{40}$ ]]; then
+      sks_params="op=get&options=mr&exact=on&search=0x$fingerprint"
+      key_urls=("${sks[@]/%/\/pks\/lookup\?"$sks_params"}")
+    fi
+    key_urls+=("https://ppa.setup-php.com/keys/$ppa.gpg")
   fi
-  get -q "$key_file" "${key_urls[@]}"
-  if [[ "$(file "$key_file")" =~ .*('Public-Key (old)'|'Secret-Key') ]]; then
-    gpg --batch --yes --dearmor "$key_file" && mv "$key_file".gpg "$key_file"
-  fi
-}
+  local download
+  download=$(mktemp) || return 1
+  trap 'rm -f "$download"' EXIT
+  get -q "$download" "${key_urls[@]}" && gpg --batch --yes --dearmor -o "$key_file" "$download"
+)
 
 add_ppa() {
   local ppa=$1
@@ -67,7 +71,7 @@ add_ppa() {
   local ppa_url=${3:-"https://ppa.launchpadcontent.net/$ppa/ubuntu"}
   local key_source=${4:-"$ppa_url"}
   key_file=/usr/share/keyrings/"${ppa/\//-}"-keyring.gpg
-  add_key "$ppa" "$key_file" "$key_source"
+  add_key "$ppa" "$key_file" "$key_source" || return 1
   list_format="$(get_sources_format)"
   local list_basename="${ppa%%/*}"-"$ID"-"${ppa#*/}"-"$VERSION_CODENAME"
   local list_path
