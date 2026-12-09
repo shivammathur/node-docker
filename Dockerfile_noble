@@ -94,6 +94,10 @@ RUN if [ "$type" = "full" ]; then set -ex \
       && chmod a+x /usr/local/bin/ppa \
       && ppa git-core/ppa main \
       && ppa ondrej/php main \
+      && ppa sury/php main https://packages.sury.org/php/ https://packages.sury.org/php/apt.gpg \
+      && (cd /etc/apt/sources.list.d \
+          && { echo; cat sury-ubuntu-php-noble.sources; } >> ondrej-ubuntu-php-noble.sources \
+          && rm sury-ubuntu-php-noble.sources) \
       && ppa ondrej/apache2 main \
       && install -m 0755 -d /etc/apt/keyrings \
       && curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg \
