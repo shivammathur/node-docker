@@ -1,21 +1,25 @@
-platform=$(echo "${PLATFORM:?}" | cut -d '/' -f 2-3)
+set -euo pipefail
 
-case $platform in
-  arm64) platform='arm64v8' ;;
-  arm/v7) platform='arm32v7' ;;
+case "${PLATFORM:?}" in
+  linux/amd64) suffix=amd64 ;;
+  linux/arm64) suffix=arm64v8 ;;
+  linux/arm/v7) suffix=arm32v7 ;;
+  *) echo "Unsupported platform: $PLATFORM" >&2; exit 1 ;;
 esac
 
-tags=$(echo "${TAGS:?}" | awk 'BEGIN{FS=OFS=","} NR==1{for (i=1;i<=NF;i++) $i="shivammathur/node:"$i} 1')
-orgtags=$(echo "$TAGS" | awk 'BEGIN{FS=OFS=","} NR==1{for (i=1;i<=NF;i++) $i="setupphp/node:"$i} 1')
-ptags=$(echo "$TAGS" | awk -v platform="$platform" 'BEGIN{FS=OFS=","} NR==1{for (i=1;i<=NF;i++) $i="shivammathur/node:"$i"-"platform} 1')
-orgptags=$(echo "$TAGS" | awk -v platform="$platform" 'BEGIN{FS=OFS=","} NR==1{for (i=1;i<=NF;i++) $i="setupphp/node:"$i"-"platform} 1')
-key=$(echo -n "$tags $ptags" | openssl dgst -sha256 | cut -d ' ' -f 2)
-
-multi="${MULTI:-linux/amd64,linux/arm/v7,linux/arm64}"
-
-(
-  echo "tags=${tags},${orgtags}";
-  echo "ptags=${ptags},$orgptags";
-  echo "key=${key}";
-  echo "multi=${multi}";
-) >> "$GITHUB_OUTPUT"
+IFS=, read -ra tags <<< "${TAGS:?}"
+{
+  echo 'ptags<<EOF'
+  for tag in "${tags[@]}"; do
+    echo "shivammathur/node:$tag-$suffix"
+    echo "setupphp/node:$tag-$suffix"
+  done
+  echo EOF
+  echo 'cache-from<<EOF'
+  echo "type=registry,ref=shivammathur/node:${tags[0]}-$suffix"
+  if [[ "${tags[0]}" != "$FILE-slim" ]]; then
+    echo "type=registry,ref=shivammathur/node:$FILE-slim-$suffix"
+  fi
+  echo EOF
+  echo "digest-file=${PLATFORM//\//-}"
+} >> "$GITHUB_OUTPUT"

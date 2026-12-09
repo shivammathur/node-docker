@@ -24,9 +24,6 @@ declare -A version_map=(
   [22.04]='jammy'
 )
 
-platforms=(linux/amd64 linux/arm/v7 linux/arm64 multi)
-default_multi_platforms='linux/amd64,linux/arm/v7,linux/arm64'
-
 include_vendor="${INCLUDE_VENDOR:-}"
 include_version="${INCLUDE_VERSION:-all}"
 include_version="${include_version,,}"
@@ -47,17 +44,15 @@ if [ -n "$include_version" ] && [ "$include_version" != "all" ]; then
 fi
 
 tag_specs=(
-  "latest|noble|full|"
   "trixie,13|trixie|full|"
   "bookworm,12|bookworm|full|"
   "resolute,2604,26.04|resolute|full|"
-  "noble,2404,24.04|noble|full|"
+  "noble,2404,24.04,latest|noble|full|"
   "jammy,2204,22.04|jammy|full|"
-  "latest-slim|noble|slim|"
   "trixie-slim,13-slim|trixie|slim|"
   "bookworm-slim,12-slim|bookworm|slim|"
   "resolute-slim,2604-slim,26.04-slim|resolute|slim|"
-  "noble-slim,2404-slim,24.04-slim|noble|slim|"
+  "noble-slim,2404-slim,24.04-slim,latest-slim|noble|slim|"
   "jammy-slim,2204-slim,22.04-slim|jammy|slim|"
 )
 
@@ -80,46 +75,25 @@ for php_version in "${php_versions[@]}"; do
   done
 done
 
-matrix=()
-for platform in "${platforms[@]}"; do
-  for spec in "${tag_specs[@]}"; do
-    IFS='|' read -r tag file build_type php_version <<< "$spec"
-    base="${base_map[$file]}"
-    vendor="${base%%:*}"
+variants=()
+for spec in "${tag_specs[@]}"; do
+  IFS='|' read -r tags file build_type php_version <<< "$spec"
+  base="${base_map[$file]}"
+  if [[ -n "$include_vendor" && "${base%%:*}" != "$include_vendor" ]]; then continue; fi
+  if [[ -n "$include_distro" && "$file" != "$include_distro" ]]; then continue; fi
 
-    if [ -n "$include_vendor" ] && [ "$vendor" != "$include_vendor" ]; then
-      continue
-    fi
+  platforms='["linux/amd64","linux/arm/v7","linux/arm64"]'
+  if [[ "$file" = resolute && "$build_type" = full && "$php_version" != 8.5 && "$php_version" != 8.6 ]]; then
+    platforms='["linux/amd64","linux/arm64"]'
+  fi
 
-    if [ -n "$include_distro" ] && [ "$file" != "$include_distro" ]; then
-      continue
-    fi
-
-    multi_platforms="$default_multi_platforms"
-    if [[ "$file" = resolute && "$build_type" = full && "$php_version" != 8.5 && "$php_version" != 8.6 ]]; then
-      [ "$platform" = "linux/arm/v7" ] && continue
-      multi_platforms='linux/amd64,linux/arm64'
-    fi
-
-    runner="ubuntu-latest"
-    if [ "$platform" = "linux/arm64" ] || [ "$platform" = "linux/arm/v7" ] || [ "$platform" = "multi" ]; then
-      runner="ubuntu-24.04-arm"
-    fi
-
-    php_build_arg=""
-    if [ -n "$php_version" ]; then
-      php_build_arg="PHP_VERSION=$php_version"
-    fi
-
-    build_args="type=$build_type"
-    matrix+=("{\"platform\": \"$platform\", \"tags\": \"$tag\", \"base\": \"$base\", \"build_args\": \"$build_args\", \"file\": \"$file\", \"runner\": \"$runner\", \"php_build_arg\": \"$php_build_arg\", \"multi\": \"$multi_platforms\"}")
-  done
+  variants+=("{\"variant\":\"${tags%%,*}\",\"tags\":\"$tags\",\"file\":\"$file\",\"type\":\"$build_type\",\"php_version\":\"${php_version:-all}\",\"platforms\":$platforms}")
 done
 
-if [ "${#matrix[@]}" -eq 0 ]; then
+if [ "${#variants[@]}" -eq 0 ]; then
   echo "::error::No builds matched the requested filters" >&2
   exit 1
 fi
 
-joined=$(printf '%s,' "${matrix[@]}")
-echo "matrix={\"include\":[${joined%,}]}" >> "$GITHUB_OUTPUT"
+rows=$(IFS=,; echo "${variants[*]}")
+echo "matrix={\"include\":[$rows]}" >> "$GITHUB_OUTPUT"

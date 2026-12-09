@@ -1,0 +1,110 @@
+name: Build image
+
+on:
+  workflow_call:
+    inputs:
+      variant:
+        required: true
+        type: string
+      tags:
+        required: true
+        type: string
+      file:
+        required: true
+        type: string
+      type:
+        required: true
+        type: string
+      php-version:
+        required: true
+        type: string
+      platforms:
+        required: true
+        type: string
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms) }}
+    runs-on: ${{ matrix.platform == 'linux/amd64' && 'ubuntu-latest' || 'ubuntu-24.04-arm' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prep
+        id: prep
+        run: bash .github/scripts/prep-environment.sh
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          TAGS: ${{ inputs.tags }}
+          FILE: ${{ inputs.file }}
+
+      # Register emulators before BuildKit detects and caches supported platforms.
+      - name: Set up QEMU
+        if: matrix.platform == 'linux/arm/v7'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.docker_username }}
+          password: ${{ secrets.docker_password }}
+
+      - name: Build specific arch
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          file: ./Dockerfile_${{ inputs.file }}
+          platforms: ${{ matrix.platform }}
+          tags: ${{ steps.prep.outputs.ptags }}
+          build-args: |
+            type=${{ inputs.type }}
+            PHP_VERSION=${{ inputs.php-version }}
+          cache-from: ${{ steps.prep.outputs.cache-from }}
+          cache-to: type=inline
+
+      - name: Save image digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          FILE: ${{ steps.prep.outputs.digest-file }}
+        run: printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/$FILE"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ inputs.variant }}__${{ steps.prep.outputs.digest-file }}
+          path: ${{ runner.temp }}/${{ steps.prep.outputs.digest-file }}
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: build
+    name: Publish multi-platform tags
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-${{ inputs.variant }}__*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.docker_username }}
+          password: ${{ secrets.docker_password }}
+
+      - name: Publish multi-platform tags
+        env:
+          DIGEST_DIR: ${{ runner.temp }}/digests
+          PLATFORMS: ${{ join(fromJSON(inputs.platforms), ',') }}
+          TAGS: ${{ inputs.tags }}
+        run: bash .github/scripts/publish-manifest.sh
