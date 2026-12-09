@@ -61,7 +61,7 @@ tag_specs=(
   "jammy-slim,2204-slim,22.04-slim|jammy|slim|"
 )
 
-php_versions=(5.6 7.0 7.1 7.2 7.3 7.4 8.0 8.1 8.2 8.3 8.4 8.5)
+php_versions=(5.6 7.0 7.1 7.2 7.3 7.4 8.0 8.1 8.2 8.3 8.4 8.5 8.6)
 for php_version in "${php_versions[@]}"; do
   for distro in resolute noble jammy trixie bookworm; do
     base="${base_map[$distro]}"
@@ -96,7 +96,7 @@ for platform in "${platforms[@]}"; do
     fi
 
     multi_platforms="$default_multi_platforms"
-    if [ "$file" = "resolute" ] && [ "$build_type" = "full" ] && [ "${php_version:-all}" != "8.5" ]; then
+    if [[ "$file" = resolute && "$build_type" = full && "$php_version" != 8.5 && "$php_version" != 8.6 ]]; then
       [ "$platform" = "linux/arm/v7" ] && continue
       multi_platforms='linux/amd64,linux/arm64'
     fi

@@ -22,42 +22,42 @@ Docker images to run setup-php GitHub Action.
 ### `latest`
 
 - Ubuntu 24.04 (noble), Debian 12 (bookworm)
-- PHP 5.6 to PHP 8.5
+- PHP 5.6 to PHP 8.6 (default)
 - Node.js 26.14.0, 22.23.5 (armv7l)
 - Yarn 1.22.22
 
 ### `trixie`, `13`
 
 - Debian 13 (trixie)
-- PHP 5.6 to PHP 8.5
+- PHP 5.6 to PHP 8.6 (default)
 - Node.js 26.14.0, 22.23.5 (armv7l)
 - Yarn 1.22.22
 
 ### `bookworm`, `12`
 
 - Debian 12 (bookworm)
-- PHP 5.6 to PHP 8.5
+- PHP 5.6 to PHP 8.6 (default)
 - Node.js 26.14.0, 22.23.5 (armv7l)
 - Yarn 1.22.22
 
 ### `resolute`, `2604`
 
 - Ubuntu 26.04 (resolute)
-- PHP 5.6 to PHP 8.5
+- PHP 5.6 to PHP 8.6 (default)
 - Node.js 26.14.0, 22.23.5 (armv7l)
 - Yarn 1.22.22
 
 ### `noble`, `2404`
 
 - Ubuntu 24.04 (noble)
-- PHP 5.6 to PHP 8.5
+- PHP 5.6 to PHP 8.6 (default)
 - Node.js 26.14.0, 22.23.5 (armv7l)
 - Yarn 1.22.22
 
 ### `jammy`, `2204`
 
 - Ubuntu 22.04 (jammy)
-- PHP 5.6 to PHP 8.5
+- PHP 5.6 to PHP 8.6 (default)
 - Node.js 26.14.0, 22.23.5 (armv7l)
 - Yarn 1.22.22
 
@@ -93,7 +93,15 @@ Docker images to run setup-php GitHub Action.
 
 ### PHP version specific tags
 
-These tags install a single PHP release while keeping the same Node.js (24.17.0, 22.23.0 for armv7l) and Yarn (1.22.22) versions listed above.
+These tags install a single PHP release with the Node.js and Yarn versions listed above.
+
+#### PHP 8.6
+
+  - Ubuntu 26.04: `php-8.6-resolute`, `php-8.6-2604`, `php-8.6-26.04`
+  - Ubuntu 24.04: `php-8.6-noble`, `php-8.6-2404`, `php-8.6-24.04`
+  - Ubuntu 22.04: `php-8.6-jammy`, `php-8.6-2204`, `php-8.6-22.04`
+  - Debian 13: `php-8.6-trixie`, `php-8.6-13`
+  - Debian 12: `php-8.6-bookworm`, `php-8.6-12`
 
 #### PHP 8.5
   - Ubuntu 26.04: `php-8.5-resolute`, `php-8.5-26.04`
@@ -185,7 +193,7 @@ These tags install a single PHP release while keeping the same Node.js (24.17.0,
 For example `shivammathur/node:noble-arm64v8`, `setupphp/node:noble-arm64v8`
 
 - `arm32v7` builds are limited to Node.js 22.x, newer major versions won't be added for this architecture.
-- Ubuntu 26.04 `arm32v7` builds are available for slim and PHP 8.5 variants; older PHP variants are `amd64` and `arm64v8` only.
+- Ubuntu 26.04 `arm32v7` builds are available for the slim, PHP 8.5 and PHP 8.6 variants. The all-PHP and older PHP variants support `amd64` and `arm64v8`.
 
 ## Build Arguments
 

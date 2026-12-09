@@ -11,8 +11,8 @@ ENV RUNNER_TOOL_CACHE="/opt/hostedtoolcache"
 ENV GITHUB_ENV="/tmp/set_env"
 ENV GITHUB_PATH="/tmp/add_path"
 ENV runner="self-hosted"
-ENV PHP_VERSION_ALL="5.6 7.0 7.1 7.2 7.3 7.4 8.0 8.1 8.2 8.3 8.4 8.5"
-ENV PHP_VERSION_DEFAULT="8.5"
+ENV PHP_VERSION_ALL="5.6 7.0 7.1 7.2 7.3 7.4 8.0 8.1 8.2 8.3 8.4 8.5 8.6"
+ENV PHP_VERSION_DEFAULT="8.6"
 
 RUN ARCH= && MULTILIB= && PREFIX='www' && URLPATH='dist' && dpkgArch="$(dpkg --print-architecture)" \
   && case "${dpkgArch##*-}" in \
